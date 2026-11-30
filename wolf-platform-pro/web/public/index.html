@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plataforma WOLF — Auditoría de Fibra Óptica (versión funcional)</title>
+<style>
+:root{
+  color-scheme: light;
+  --surface-0:#f4f3f0; --surface-1:#ffffff; --surface-2:#f1f0ec;
+  --text-primary:#0b0b0b; --text-secondary:#52514e; --text-muted:#898781;
+  --gridline:#e1e0d9; --baseline:#c3c2b7; --border:rgba(11,11,11,0.09);
+  --series-1:#2a78d6;
+  --status-good:#0ca30c; --status-warning:#fab219; --status-serious:#ec835a; --status-critical:#d03b3b;
+  --success-text:#006300;
+  --shadow-sm: 0 1px 2px rgba(11,11,11,0.05), 0 1px 1px rgba(11,11,11,0.03);
+  --shadow-md: 0 4px 16px rgba(11,11,11,0.07);
+  --radius-lg: 14px; --radius-md: 10px; --radius-sm: 7px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --surface-0:#0a0a0a; --surface-1:#171716; --surface-2:#212120;
+    --text-primary:#ffffff; --text-secondary:#c3c2b7; --text-muted:#898781;
+    --gridline:#2c2c2a; --baseline:#383835; --border:rgba(255,255,255,0.09);
+    --series-1:#3987e5;
+    --status-good:#0ca30c; --status-warning:#fab219; --status-serious:#ec835a; --status-critical:#e66767;
+    --success-text:#0ca30c;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,0.3); --shadow-md: 0 4px 20px rgba(0,0,0,0.4);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --surface-0:#0a0a0a; --surface-1:#171716; --surface-2:#212120;
+  --text-primary:#ffffff; --text-secondary:#c3c2b7; --text-muted:#898781;
+  --gridline:#2c2c2a; --baseline:#383835; --border:rgba(255,255,255,0.09);
+  --series-1:#3987e5;
+  --status-good:#0ca30c; --status-warning:#fab219; --status-serious:#ec835a; --status-critical:#e66767;
+  --success-text:#0ca30c;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.3); --shadow-md: 0 4px 20px rgba(0,0,0,0.4);
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{background:var(--surface-0); color:var(--text-primary); font-family:system-ui,-apple-system,"Segoe UI",sans-serif; font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased;}
+svg.icon{width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0;}
+
+/* ---------- Shell / sidebar ---------- */
+.shell{display:flex; min-height:100vh;}
+.sidebar{
+  width:252px; flex-shrink:0; background:var(--surface-1); border-right:1px solid var(--border);
+  display:flex; flex-direction:column; position:fixed; top:0; left:0; height:100vh; overflow-y:auto; z-index:40;
+  transition:transform .2s ease;
+}
+.brand{display:flex; align-items:center; gap:10px; padding:20px 18px 16px;}
+.brand-mark{
+  width:34px; height:34px; border-radius:9px; background:linear-gradient(145deg, var(--series-1), #1c5cab);
+  color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:14px; flex-shrink:0;
+  box-shadow:var(--shadow-sm);
+}
+.brand-text strong{display:block; font-size:14.5px; letter-spacing:.01em;}
+.brand-text span{display:block; font-size:10.5px; color:var(--text-muted); margin-top:1px;}
+.sidenav{display:flex; flex-direction:column; gap:1px; padding:6px 10px; flex:1;}
+.nav-group-label{font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-muted); padding:14px 10px 6px;}
+.sidenav button{
+  display:flex; align-items:center; gap:10px; border:none; background:transparent; color:var(--text-secondary);
+  padding:9px 10px; font-size:13px; cursor:pointer; border-radius:8px; text-align:left; width:100%; font-family:inherit;
+  position:relative;
+}
+.sidenav button:hover{background:var(--surface-2); color:var(--text-primary);}
+.sidenav button.active{background:color-mix(in srgb, var(--series-1) 13%, transparent); color:var(--series-1); font-weight:600;}
+.sidenav button .badge-dot{
+  margin-left:auto; width:7px; height:7px; border-radius:50%; background:var(--status-critical); flex-shrink:0;
+}
+.sidebar-footer{padding:12px 10px 16px; border-top:1px solid var(--border); display:flex; flex-direction:column; gap:8px;}
+.user-badge{display:flex; align-items:center; gap:8px; font-size:12px; color:var(--text-secondary); background:var(--surface-2); border-radius:9px; padding:8px 10px;}
+.user-badge .dot{width:7px; height:7px; border-radius:50%; background:var(--status-good); flex-shrink:0;}
+.sidebar-actions{display:flex; gap:6px;}
+.theme-toggle, .btn-logout{
+  flex:1; display:flex; align-items:center; justify-content:center; gap:6px; border:1px solid var(--border); background:var(--surface-2);
+  color:var(--text-primary); border-radius:8px; padding:7px 8px; cursor:pointer; font-size:12px;
+}
+.theme-toggle:hover, .btn-logout:hover{background:var(--gridline);}
+
+.topbar{display:none; align-items:center; gap:12px; padding:14px 18px; border-bottom:1px solid var(--border); background:var(--surface-1); position:sticky; top:0; z-index:30;}
+.menu-toggle{border:1px solid var(--border); background:var(--surface-2); border-radius:8px; padding:7px; display:flex; cursor:pointer;}
+.sidebar-backdrop{display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:35;}
+
+.main-col{flex:1; min-width:0; margin-left:252px; display:flex; flex-direction:column;}
+main{padding:28px 32px 60px; max-width:1180px; margin:0 auto; width:100%;}
+
+@media (max-width:900px){
+  .sidebar{transform:translateX(-100%);}
+  .shell.sidebar-open .sidebar{transform:translateX(0);}
+  .shell.sidebar-open .sidebar-backdrop{display:block;}
+  .main-col{margin-left:0;}
+  .topbar{display:flex;}
+  main{padding:20px 16px 50px;}
+}
+
+.panel{display:none;}
+.panel.active{display:block;}
+.page-head{margin-bottom:20px;}
+h2{font-size:19px; margin:0 0 4px; font-weight:700; letter-spacing:-.01em;}
+h3{font-size:13px; margin:18px 0 10px; color:var(--text-secondary); font-weight:600; text-transform:uppercase; letter-spacing:.02em;}
+p.hint{color:var(--text-muted); font-size:13px; margin:0; max-width:640px;}
+
+.card{background:var(--surface-1); border:1px solid var(--border); border-radius:var(--radius-lg); padding:18px 20px; margin-bottom:16px; box-shadow:var(--shadow-sm);}
+.card-head{display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:2px;}
+.card-head h3{margin:0;}
+
+.grid{display:grid; gap:14px;}
+.grid.cols-2{grid-template-columns:repeat(2,1fr);}
+.grid.cols-3{grid-template-columns:repeat(3,1fr);}
+.grid.cols-4{grid-template-columns:repeat(4,1fr);}
+@media (max-width:720px){.grid.cols-2,.grid.cols-3,.grid.cols-4{grid-template-columns:1fr;}}
+
+label{display:block; font-size:12px; color:var(--text-secondary); margin-bottom:5px; font-weight:500;}
+input,select,textarea{
+  width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface-2);
+  color:var(--text-primary); font-size:13px; font-family:inherit; transition:border-color .15s, box-shadow .15s;
+}
+input:focus,select:focus,textarea:focus{outline:none; border-color:var(--series-1); box-shadow:0 0 0 3px color-mix(in srgb, var(--series-1) 18%, transparent); background:var(--surface-1);}
+.field{margin-bottom:12px;}
+
+button.btn{
+  display:inline-flex; align-items:center; gap:6px; border:1px solid transparent; background:var(--series-1); color:#fff;
+  border-radius:var(--radius-sm); padding:9px 16px; font-size:13px; cursor:pointer; font-weight:600; transition:filter .15s, transform .05s;
+}
+button.btn:hover{filter:brightness(1.08);}
+button.btn:active{transform:scale(0.98);}
+button.btn.secondary{background:var(--surface-2); color:var(--text-primary); border-color:var(--border);}
+button.btn.secondary:hover{background:var(--gridline); filter:none;}
+button.btn.ghost{background:transparent; color:var(--series-1); border-color:var(--border);}
+button.btn.small{padding:6px 11px; font-size:12px;}
+button.btn:disabled{opacity:0.5; cursor:not-allowed;}
+.row-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;}
+
+.table-wrap{overflow-x:auto; border-radius:var(--radius-md); border:1px solid var(--border);}
+table{width:100%; border-collapse:collapse; font-size:12.5px; min-width:560px;}
+table th{text-align:left; color:var(--text-muted); font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.04em; padding:10px 12px; background:var(--surface-2); border-bottom:1px solid var(--border);}
+table td{padding:10px 12px; border-bottom:1px solid var(--gridline); font-variant-numeric:tabular-nums;}
+table tbody tr:last-child td{border-bottom:none;}
+table tbody tr:hover td{background:color-mix(in srgb, var(--series-1) 5%, transparent);}
+
+.chip{display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:100px; font-size:11.5px; font-weight:600; white-space:nowrap;}
+.chip::before{content:""; width:6px; height:6px; border-radius:50%; flex-shrink:0;}
+.chip.good{background:color-mix(in srgb, var(--status-good) 14%, transparent); color:var(--status-good);}
+.chip.good::before{background:var(--status-good);}
+.chip.warning{background:color-mix(in srgb, var(--status-warning) 20%, transparent); color:#8a5c00;}
+.chip.warning::before{background:var(--status-warning);}
+.chip.critical{background:color-mix(in srgb, var(--status-critical) 14%, transparent); color:var(--status-critical);}
+.chip.critical::before{background:var(--status-critical);}
+:root[data-theme="dark"] .chip.warning{color:var(--status-warning);}
+
+.badge-big{display:inline-flex; align-items:center; gap:8px; padding:9px 16px; border-radius:var(--radius-md); font-size:14px; font-weight:700; margin-bottom:4px;}
+.badge-big.fisica{background:color-mix(in srgb, var(--status-serious) 15%, transparent); color:var(--status-serious);}
+.badge-big.logica{background:color-mix(in srgb, var(--series-1) 13%, transparent); color:var(--series-1);}
+.badge-big.nominal{background:color-mix(in srgb, var(--status-good) 15%, transparent); color:var(--status-good);}
+
+.gauge-wrap{margin:10px 0 4px;}
+.gauge-track{height:10px; border-radius:100px; background:var(--surface-2); border:1px solid var(--border); overflow:hidden;}
+.gauge-fill{height:100%; border-radius:100px; transition:width .3s ease;}
+.gauge-label{display:flex; justify-content:space-between; font-size:11.5px; color:var(--text-muted); margin-top:6px;}
+
+.kpi{display:flex; flex-direction:column; gap:3px; padding:4px 0;}
+.kpi .v{font-size:22px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:-.01em;}
+.kpi .l{font-size:11.5px; color:var(--text-muted);}
+
+.scenario-buttons{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; align-items:center;}
+.flex-between{display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;}
+pre.report{background:var(--surface-2); border:1px solid var(--border); border-radius:var(--radius-md); padding:16px; white-space:pre-wrap; font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:12px;}
+footer.app-footer{padding:20px 32px 32px; color:var(--text-muted); font-size:11.5px; text-align:center; max-width:1180px; margin:0 auto; width:100%;}
+
+.empty-state{display:flex; flex-direction:column; align-items:center; gap:8px; color:var(--text-muted); font-size:12.5px; padding:36px 20px; text-align:center;}
+.empty-state svg{opacity:.5;}
+
+.svg-chart text{fill:var(--text-muted); font-size:10px;}
+.svg-chart .gridline{stroke:var(--gridline); stroke-width:1;}
+.svg-chart .baseline{stroke:var(--baseline); stroke-width:1;}
+.bar-label{fill:var(--text-primary); font-size:10px; font-weight:600;}
+
+/* ---------- Login ---------- */
+#loginScreen{position:fixed; inset:0; background:var(--surface-0); display:flex; align-items:center; justify-content:center; z-index:50; padding:20px;}
+.login-card{width:360px; background:var(--surface-1); border:1px solid var(--border); border-radius:var(--radius-lg); padding:32px; box-shadow:var(--shadow-md);}
+.login-card .brand{padding:0; margin-bottom:18px;}
+.login-card h1{font-size:18px; margin:0 0 4px; font-weight:700;}
+.login-card p{color:var(--text-secondary); font-size:12.5px; margin:0 0 20px;}
+.login-error{color:var(--status-critical); font-size:12.5px; margin-top:10px; display:none;}
+.demo-users{margin-top:18px; font-size:11px; line-height:1.6; color:var(--text-muted); border-top:1px solid var(--border); padding-top:14px;}
+.app-shell{display:none;}
+
+@media print{.sidebar, .topbar, .no-print{display:none !important;} .main-col{margin-left:0;} .panel{display:block !important;} body{background:#fff; color:#000;}}
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="brand"><div class="brand-mark">W</div><div class="brand-text"><strong>Plataforma WOLF</strong><span>Auditoría de fibra óptica</span></div></div>
+    <p>Inicia sesión para acceder al sistema.</p>
+    <form id="formLogin">
+      <div class="field"><label>Correo</label><input id="login_email" type="email" required autocomplete="username"></div>
+      <div class="field"><label>Contraseña</label><input id="login_password" type="password" required autocomplete="current-password"></div>
+      <button class="btn" type="submit" style="width:100%; justify-content:center;">Ingresar</button>
+      <div class="login-error" id="loginError">Credenciales inválidas.</div>
+    </form>
+    <div class="demo-users">
+      Las credenciales se definen en el archivo <code>.env</code> del servidor
+      (ver <code>ADMIN_EMAIL</code>/<code>TECNICO_EMAIL</code>/<code>VIEWER_EMAIL</code>
+      en <code>.env.example</code>).
+    </div>
+  </div>
+</div>
+
+<div class="shell" id="appShell" style="display:none;">
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">W</div>
+      <div class="brand-text"><strong>Plataforma WOLF</strong><span>Wolf-Industries</span></div>
+    </div>
+    <nav class="sidenav" id="tabs">
+      <div class="nav-group-label">General</div>
+      <button data-tab="dashboard" class="active">
+        <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="12" width="8" height="9" rx="1.5"/><rect x="3" y="14" width="8" height="7" rx="1.5"/></svg>
+        Dashboard
+      </button>
+      <div class="nav-group-label">Módulos</div>
+      <button data-tab="inventario">
+        <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
+        1. Inventario
+      </button>
+      <button data-tab="adquisicion">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M8.5 15.5a5 5 0 0 1 0-7"/><path d="M5 19a9 9 0 0 1 0-14"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>
+        2. Adquisición
+      </button>
+      <button data-tab="calculo">
+        <svg class="icon" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><line x1="8" y1="7.5" x2="16" y2="7.5"/><line x1="8" y1="12" x2="8" y2="12"/><line x1="12" y1="12" x2="12" y2="12"/><line x1="16" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="12" y1="16" x2="12" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg>
+        3. Cálculo Óptico
+      </button>
+      <button data-tab="rendimiento">
+        <svg class="icon" viewBox="0 0 24 24"><polyline points="3 12 8 12 11 19 14 5 17 12 21 12"/></svg>
+        4. Rendimiento
+      </button>
+      <button data-tab="analisis">
+        <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        5. Análisis
+      </button>
+      <button data-tab="reporte">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v5h5"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+        6. Reporte
+      </button>
+      <div class="nav-group-label">Sistema</div>
+      <button data-tab="alertas">
+        <svg class="icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        Alertas
+        <span class="badge-dot" id="alertDot" style="display:none;"></span>
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="user-badge"><span class="dot"></span><span id="userBadge"></span></div>
+      <div class="sidebar-actions">
+        <button class="theme-toggle" id="themeToggle" type="button" title="Cambiar tema">
+          <svg class="icon" viewBox="0 0 24 24" style="width:15px;height:15px;"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
+          Tema
+        </button>
+        <button class="btn-logout" id="btnLogout" type="button">
+          <svg class="icon" viewBox="0 0 24 24" style="width:15px;height:15px;"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          Salir
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-col">
+    <div class="topbar no-print">
+      <button class="menu-toggle" id="menuToggle" type="button"><svg class="icon" viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></button>
+      <div class="brand" style="padding:0;"><div class="brand-mark" style="width:28px;height:28px;font-size:12px;">W</div><strong style="font-size:14px;">WOLF</strong></div>
+    </div>
+
+    <main>
+
+      <section class="panel active" id="panel-dashboard">
+        <div class="page-head"><h2>Vista Unificada — Estado de Enlaces</h2>
+          <p class="hint">REQ-01: consolidación de métricas ópticas (OPM/OTDR/DOM) y lógicas en una vista única.</p></div>
+        <div id="dashboardCards"></div>
+      </section>
+
+      <section class="panel" id="panel-inventario">
+        <div class="page-head"><h2>Módulo 1 · Inventario</h2>
+          <p class="hint">Catálogo de enlaces de fibra. Persistido en PostgreSQL.</p></div>
+        <div class="card module-card no-write-hide">
+          <h3>Nuevo / editar enlace</h3>
+          <form id="formEnlace">
+            <div class="grid cols-3">
+              <div class="field"><label>ID Enlace</label><input id="e_id" required placeholder="LNK-WOLF-02-SGO"></div>
+              <div class="field"><label>Nombre / descripción</label><input id="e_nombre" required></div>
+              <div class="field"><label>Tipo de fibra</label><input id="e_tipoFibra" value="Monomodo G.652.D" required></div>
+              <div class="field"><label>Longitud (km)</label><input id="e_longitud" type="number" step="0.01" required></div>
+              <div class="field"><label>Longitud de onda por defecto</label>
+                <select id="e_wavelength"><option value="1310">1310 nm</option><option value="1550" selected>1550 nm</option></select>
+              </div>
+              <div class="field"><label>Sensibilidad Rx (dBm)</label><input id="e_rxsens" type="number" step="0.1" value="-20.0" required></div>
+              <div class="field"><label>Margen base de diseño (dB)</label><input id="e_margenbase" type="number" step="0.1" required></div>
+              <div class="field"><label>Tipo de conector</label><input id="e_conector" value="LC/UPC"></div>
+              <div class="field"><label>Extremo A</label><input id="e_extremoA"></div>
+              <div class="field"><label>Extremo B</label><input id="e_extremoB"></div>
+              <div class="field"><label>Fecha de instalación</label><input id="e_fecha" type="date"></div>
+            </div>
+            <div class="row-actions"><button class="btn" type="submit">Guardar enlace</button></div>
+          </form>
+        </div>
+        <div class="card">
+          <h3>Enlaces registrados</h3>
+          <div id="tablaEnlaces"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-adquisicion">
+        <div class="page-head"><h2>Módulo 2 · Adquisición</h2>
+          <p class="hint">Mediciones Tx/Rx (DOM) y eventos OTDR. Cada registro dispara el motor de análisis y las alertas automáticas en el servidor.</p></div>
+        <div class="card module-card no-write-hide">
+          <h3>Nueva medición</h3>
+          <div class="scenario-buttons no-print">
+            <span class="hint" style="margin:0;">Cargar escenario de prueba:</span>
+            <button class="btn small secondary" data-scenario="T1" type="button">T1 · Nominal</button>
+            <button class="btn small secondary" data-scenario="T2" type="button">T2 · Suciedad</button>
+            <button class="btn small secondary" data-scenario="T3" type="button">T3 · Macrocurvatura</button>
+            <button class="btn small secondary" data-scenario="T4" type="button">T4 · Saturación</button>
+          </div>
+          <form id="formAdquisicion">
+            <div class="grid cols-3">
+              <div class="field"><label>Enlace</label><select id="a_enlaceId" required></select></div>
+              <div class="field"><label>Longitud de onda</label><select id="a_wavelength"><option value="1310">1310 nm</option><option value="1550">1550 nm</option></select></div>
+              <div class="field"><label>Potencia Tx (dBm)</label><input id="a_tx" type="number" step="0.01" required></div>
+              <div class="field"><label>Potencia Rx (dBm)</label><input id="a_rx" type="number" step="0.01" required></div>
+              <div class="field"><label>Evento OTDR — distancia (km)</label><input id="a_otdrkm" type="number" step="0.01" placeholder="opcional"></div>
+              <div class="field"><label>Atenuación adicional en evento (dB)</label><input id="a_delta" type="number" step="0.01" value="0"></div>
+              <div class="field"><label>Estado de reflectancia</label><select id="a_reflect"><option value="normal">Normal</option><option value="fuera_norma">Fuera de norma</option></select></div>
+              <div class="field" style="grid-column:span 2;"><label>Nota de terreno</label><input id="a_nota"></div>
+            </div>
+            <div class="row-actions"><button class="btn" type="submit">Registrar medición</button></div>
+          </form>
+        </div>
+        <div class="card">
+          <h3>Historial de mediciones</h3>
+          <div class="field" style="max-width:320px;"><label>Filtrar por enlace</label><select id="a_filtroEnlace"></select></div>
+          <div id="tablaAdquisiciones"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-calculo">
+        <div class="page-head"><h2>Módulo 3 · Cálculo Óptico</h2>
+          <p class="hint">Presupuesto óptico y cumplimiento normativo (REQ-03), calculados en el servidor.</p></div>
+        <div class="card"><div class="grid cols-2">
+          <div class="field"><label>Enlace</label><select id="c_enlaceId"></select></div>
+          <div class="field"><label>Medición</label><select id="c_adqId"></select></div>
+        </div></div>
+        <div id="calculoResultado"></div>
+      </section>
+
+      <section class="panel" id="panel-rendimiento">
+        <div class="page-head"><h2>Módulo 4 · Rendimiento</h2>
+          <p class="hint">Throughput, utilización, latencia y errores CRC.</p></div>
+        <div class="card module-card no-write-hide">
+          <h3>Nuevo registro de rendimiento</h3>
+          <form id="formRendimiento">
+            <div class="grid cols-4">
+              <div class="field"><label>Enlace</label><select id="r_enlaceId" required></select></div>
+              <div class="field"><label>Throughput (Mbps)</label><input id="r_throughput" type="number" step="1" required></div>
+              <div class="field"><label>Utilización (%)</label><input id="r_utilizacion" type="number" step="0.1" required></div>
+              <div class="field"><label>Latencia (ms)</label><input id="r_latencia" type="number" step="0.1" required></div>
+              <div class="field"><label>Errores CRC</label><input id="r_crc" type="number" step="1" value="0" required></div>
+            </div>
+            <div class="row-actions"><button class="btn" type="submit">Registrar rendimiento</button></div>
+          </form>
+        </div>
+        <div class="card">
+          <div class="flex-between"><h3 style="margin:0;">Historial</h3><div class="field" style="max-width:280px; margin:0;"><select id="r_filtroEnlace"></select></div></div>
+          <div id="chartRendimiento"></div>
+          <div id="tablaRendimiento"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-analisis">
+        <div class="page-head"><h2>Módulo 5 · Análisis</h2>
+          <p class="hint">Motor de correlación Link &amp; Logic (ejecutado en el servidor sobre la última medición).</p></div>
+        <div class="card"><div class="grid cols-2">
+          <div class="field"><label>Enlace</label><select id="an_enlaceId"></select></div>
+          <button class="btn secondary small" id="btnRefrescarAnalisis" type="button" style="align-self:end; height:38px;">Actualizar</button>
+        </div></div>
+        <div id="analisisResultado"></div>
+        <div class="card no-print">
+          <div class="flex-between"><h3 style="margin:0;">Validación contra casos documentados T1–T4</h3>
+            <button class="btn secondary small" id="btnValidarCasos" type="button">Ejecutar validación</button></div>
+          <div id="validacionResultado"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-reporte">
+        <div class="page-head"><h2>Módulo 6 · Reporte</h2>
+          <p class="hint">Generado y almacenado en el servidor. Descargable como PDF real.</p></div>
+        <div class="card no-print">
+          <div class="grid cols-2">
+            <div class="field"><label>Enlace</label><select id="rp_enlaceId"></select></div>
+          </div>
+          <div class="row-actions no-write-hide"><button class="btn" id="btnGenerarReporte" type="button">Generar reporte</button></div>
+        </div>
+        <div class="card" id="reporteSalida" style="display:none;">
+          <pre class="report" id="reporteTexto"></pre>
+          <div class="row-actions no-print"><button class="btn secondary" id="btnDescargarPdf" type="button">Descargar PDF</button></div>
+        </div>
+        <div class="card no-print">
+          <h3>Historial de reportes</h3>
+          <div id="tablaReportes"></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-alertas">
+        <div class="page-head"><h2>Alertas técnicas</h2>
+          <p class="hint">Registradas automáticamente por el motor (REQ-04 y causas físicas/lógicas) al ingresar mediciones.</p></div>
+        <div id="tablaAlertas"></div>
+      </section>
+
+    </main>
+
+    <footer class="app-footer">
+      Plataforma WOLF · Versión funcional — Proyecto Integrado TCP408 · API + PostgreSQL, autenticación por rol, alertas y PDF reales.
+    </footer>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

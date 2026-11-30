@@ -1,0 +1,7 @@
+services:
+  wolf-platform:
+    build: .
+    container_name: wolf-platform
+    ports:
+      - "8080:80"
+    restart: unless-stopped
